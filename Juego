@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Starlix Neon - Misión Élite</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@500;700&display=swap');
+
+        :root {
+            --primary: #00BFFF;
+            --danger: #FF4500;
+            --bg-dark: #050510;
+        }
+
+        body {
+            background-color: #0d0d1a;
+            color: #eee;
+            font-family: 'Rajdhani', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none; /* Evita gestos raros en móvil */
+        }
+
+        h1 {
+            font-family: 'Press Start 2P', cursive;
+            color: var(--primary);
+            text-shadow: 0 0 10px var(--primary);
+            margin-bottom: 5px;
+            font-size: 1.5em;
+            text-align: center;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #gameCanvas {
+            background-color: var(--bg-dark);
+            border: 2px solid #4B0082;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(75, 0, 130, 0.8);
+            max-width: 100%;
+            height: auto;
+            max-height: 70vh;
+        }
+
+        /* --- UI OVERLAY (Menu Principal / Game Over) --- */
+        #uiScreen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(5, 5, 16, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-radius: 10px;
+            z-index: 10;
+            padding: 10px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        #uiTitle { 
+            font-family: 'Press Start 2P', cursive;
+            color: var(--danger); 
+            text-shadow: 0 0 15px var(--danger); 
+            font-size: 1.5em; 
+            margin-bottom: 10px; 
+        }
+
+        /* --- CONTROLES DE PERSONALIZACIÓN --- */
+        .custom-section {
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            margin-bottom: 15px;
+            width: 80%;
+            max-width: 400px;
+        }
+        .custom-title { font-size: 1.2em; color: #aaa; margin-bottom: 10px; font-weight: bold; }
+        .btn-group { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        
+        .opt-btn {
+            background: transparent; color: #fff; border: 2px solid #555;
+            padding: 8px 15px; cursor: pointer; border-radius: 5px; font-family: 'Rajdhani';
+            font-weight: bold; font-size: 1.1em; transition: 0.2s;
+        }
+        .opt-btn.active { border-color: var(--primary); background: rgba(0, 191, 255, 0.2); box-shadow: 0 0 10px var(--primary); }
+
+        input[type="text"] {
+            padding: 10px; font-family: 'Press Start 2P', cursive; font-size: 0.7em;
+            text-align: center; border: 2px solid var(--primary); background: #000; color: #fff;
+            border-radius: 5px; margin-bottom: 15px; outline: none; width: 80%; max-width: 300px;
+        }
+
+        .action-btn {
+            background: linear-gradient(45deg, var(--primary), #1E90FF);
+            color: #fff; font-family: 'Press Start 2P', cursive; border: none;
+            padding: 12px 20px; font-size: 0.7em; cursor: pointer; border-radius: 5px;
+            margin: 5px; box-shadow: 0 0 10px rgba(0, 191, 255, 0.5); transition: 0.1s;
+        }
+        .action-btn:active { transform: scale(0.95); }
+        .action-btn.touch-btn-start { background: linear-gradient(45deg, #FF1493, #C71585); box-shadow: 0 0 10px rgba(255, 20, 147, 0.5); }
+
+        /* --- TABLA DE LÍDERES --- */
+        #leaderboard {
+            width: 80%; max-width: 400px; margin-top: 15px; border-collapse: collapse; font-size: 1.1em;
+        }
+        #leaderboard th { color: #FFD700; border-bottom: 2px solid #555; padding: 5px; }
+        #leaderboard td { padding: 5px; border-bottom: 1px solid #333; }
+
+        /* --- INFO HUD (Arriba) --- */
+        #gameInfo {
+            display: flex; justify-content: space-around; width: 100%; max-width: 800px;
+            margin-top: 10px; padding: 10px; background: linear-gradient(90deg, #1a1a2e, #16213e);
+            border: 1px solid var(--primary); border-radius: 8px; box-sizing: border-box;
+        }
+        .info-item { text-align: center; font-size: 0.9em; color: #aaa; font-weight: bold; }
+        .info-item span { display: block; font-size: 1.5em; color: #fff; text-shadow: 0 0 5px #fff; font-family: 'Press Start 2P'; margin-top: 5px;}
+        #playerNameDisplay { color: #FFD700; text-shadow: 0 0 8px #FFD700; font-size: 0.8em !important; }
+
+        /* --- CONTROLES TÁCTILES MÓVILES --- */
+        #mobileControls {
+            display: none; /* Oculto por defecto */
+            width: 100%; max-width: 800px; justify-content: space-between; padding: 15px 20px;
+            box-sizing: border-box; position: relative; margin-top: 10px; z-index: 5;
+        }
+        .control-cluster { display: flex; gap: 15px; }
+        .t-btn {
+            width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.3); color: white; font-size: 1.5em;
+            display: flex; justify-content: center; align-items: center;
+            user-select: none; -webkit-user-select: none;
+        }
+        .t-btn:active { background: rgba(0, 191, 255, 0.4); border-color: var(--primary); }
+        .t-btn-shoot { background: rgba(255, 69, 0, 0.2); border-color: var(--danger); width: 70px; height: 70px; font-size: 2em; }
+        .t-btn-shoot:active { background: rgba(255, 69, 0, 0.6); }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <h1>STARLIX NEON</h1>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div id="uiScreen">
+            <h2 id="uiTitle">BASE ESPACIAL</h2>
+            
+            <div id="statsPanel" class="hidden custom-section" style="text-align: center; border-color: #FFD700;">
+                <p style="margin:5px 0;">Nivel: <span id="finalLevel" style="color:#00BFFF; font-weight:bold;">1</span></p>
+                <p style="margin:5px 0;">Puntuación: <span id="finalFruits" style="color:#FFD700; font-weight:bold;">0</span></p>
+            </div>
+
+            <input type="text" id="playerNameInput" placeholder="TU NOMBRE, PILOTO" maxlength="10">
+
+            <div class="custom-section">
+                <div class="custom-title">COLOR DE NAVE</div>
+                <div class="btn-group">
+                    <button class="opt-btn color-opt active" data-color="#00BFFF" style="border-bottom: 3px solid #00BFFF;">CYAN</button>
+                    <button class="opt-btn color-opt" data-color="#39FF14" style="border-bottom: 3px solid #39FF14;">NEON</button>
+                    <button class="opt-btn color-opt" data-color="#FF00FF" style="border-bottom: 3px solid #FF00FF;">PINK</button>
+                    <button class="opt-btn color-opt" data-color="#FFD700" style="border-bottom: 3px solid #FFD700;">GOLD</button>
+                </div>
+            </div>
+
+            <div class="custom-section">
+                <div class="custom-title">TIPO DE ARMA</div>
+                <div class="btn-group">
+                    <button class="opt-btn weapon-opt active" data-weapon="laser">LÁSER</button>
+                    <button class="opt-btn weapon-opt" data-weapon="plasma">PLASMA</button>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+                <button class="action-btn" onclick="startGame(false)">JUGAR (TECLADO)</button>
+                <button class="action-btn touch-btn-start" onclick="startGame(true)">JUGAR (MÓVIL)</button>
+            </div>
+
+            <table id="leaderboard" class="hidden">
+                <thead><tr><th>RANGO</th><th>PILOTO</th><th>PTS</th></tr></thead>
+                <tbody id="leaderboardBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="mobileControls">
+        <div class="control-cluster">
+            <div class="t-btn" id="btnLeft">◀</div>
+            <div class="t-btn" id="btnRight">▶</div>
+        </div>
+        <div class="t-btn t-btn-shoot" id="btnShoot">💥</div>
+    </div>
+
+    <div id="gameInfo">
+        <div class="info-item">Piloto <span id="playerNameDisplay">---</span></div>
+        <div class="info-item">Nivel <span id="currentLevel">1</span></div>
+        <div class="info-item">Puntos <span id="fruitsDestroyed">0</span></div>
+        <div class="info-item">Balas <span id="remainingBullets" style="color:#FF4500">10</span></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Refs
+        const uiScreen = document.getElementById('uiScreen');
+        const uiTitle = document.getElementById('uiTitle');
+        const nameInput = document.getElementById('playerNameInput');
+        const statsPanel = document.getElementById('statsPanel');
+        const mobileControls = document.getElementById('mobileControls');
+        const leaderboardTable = document.getElementById('leaderboard');
+        const leaderboardBody = document.getElementById('leaderboardBody');
+
+        // Variables Globales
+        let gameRunning = false; let gameInterval;
+        let score = 0; let level = 1;
+        let maxBullets = 20; let currentBullets = maxBullets;
+        let fruitSpawnInterval = 1200; let fruitSpeed = 2;
+        let lastFruitSpawnTime = 0; let lastShootTime = 0;
+        
+        let isMovingLeft = false; let isMovingRight = false;
+        
+        // Arrays de entidades
+        let bullets = []; let fruits = []; let particles = []; let stars = [];
+        let sessionLeaderboard = []; // Guarda las puntuaciones
+
+        // Configuración Personalizada
+        let playerConfig = {
+            name: "PILOTO",
+            color: "#00BFFF",
+            weapon: "laser"
+        };
+
+        // --- Lógica de Menú y Personalización ---
+        document.querySelectorAll('.color-opt').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.color-opt').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                playerConfig.color = e.target.getAttribute('data-color');
+            });
+        });
+
+        document.querySelectorAll('.weapon-opt').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.weapon-opt').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                playerConfig.weapon = e.target.getAttribute('data-weapon');
+            });
+        });
+
+        // --- SISTEMA DE ESTRELLAS ---
+        for(let i=0; i<100; i++) {
+            stars.push({
+                x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+                radius: Math.random() * 2, speed: Math.random() * 2 + 0.5
+            });
+        }
+
+        // --- CLASES ---
+        class Player {
+            constructor() {
+                this.width = 40; this.height = 45;
+                this.x = canvas.width / 2 - this.width / 2;
+                this.y = canvas.height - this.height - 30;
+                this.speed = 7;
+                this.trail = []; // Para estela de movimiento
+            }
+            draw() {
+                // Dibujar Estela
+                this.trail.push({x: this.x, y: this.y});
+                if(this.trail.length > 8) this.trail.shift();
+                
+                this.trail.forEach((pos, index) => {
+                    ctx.globalAlpha = index / 20;
+                    ctx.fillStyle = playerConfig.color;
+                    ctx.fillRect(pos.x + 5, pos.y + 10, this.width - 10, this.height - 10);
+                });
+                ctx.globalAlpha = 1.0;
+
+                // Fuego Motor
+                ctx.fillStyle = Math.random() > 0.5 ? '#FF4500' : '#FFD700';
+                ctx.beginPath();
+                ctx.moveTo(this.x + 10, this.y + this.height);
+                ctx.lineTo(this.x + 30, this.y + this.height);
+                ctx.lineTo(this.x + 20, this.y + this.height + Math.random() * 25 + 10);
+                ctx.fill();
+
+                // Nave
+                ctx.shadowBlur = 15; ctx.shadowColor = playerConfig.color;
+                ctx.fillStyle = '#C0C0C0'; 
+                ctx.beginPath();
+                ctx.moveTo(this.x + 20, this.y); // Punta
+                ctx.lineTo(this.x + 40, this.y + this.height); // Ala der
+                ctx.lineTo(this.x + 30, this.y + this.height - 10);
+                ctx.lineTo(this.x + 10, this.y + this.height - 10);
+                ctx.lineTo(this.x, this.y + this.height); // Ala izq
+                ctx.fill();
+
+                // Cabina
+                ctx.fillStyle = playerConfig.color;
+                ctx.beginPath();
+                ctx.ellipse(this.x + 20, this.y + 20, 5, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+            update() {
+                if (isMovingLeft) this.x -= this.speed;
+                if (isMovingRight) this.x += this.speed;
+                if (this.x < 0) this.x = 0;
+                if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+            }
+        }
+
+        class Bullet {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.type = playerConfig.weapon;
+                if(this.type === 'laser') {
+                    this.width = 4; this.height = 20; this.speed = 12; this.color = '#00FF00';
+                } else {
+                    this.width = 12; this.height = 12; this.speed = 8; this.color = '#00FFFF'; // Plasma
+                }
+                this.x -= this.width / 2; 
+            }
+            draw() {
+                ctx.shadowBlur = 10; ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                if(this.type === 'laser') {
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                } else {
+                    ctx.beginPath(); ctx.arc(this.x + this.width/2, this.y + this.height/2, this.width/2, 0, Math.PI*2); ctx.fill();
+                }
+                ctx.shadowBlur = 0;
+            }
+            update() { this.y -= this.speed; }
+        }
+
+        class Fruit {
+            constructor() {
+                this.radius = 15 + Math.random() * 10;
+                this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+                this.y = -this.radius;
+                this.speed = fruitSpeed + (Math.random() * 1.5);
+                const colors = ['#FF3366', '#33CCFF', '#FFCC00', '#99FF33', '#CC33FF'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                this.angle = 0;
+                this.spin = (Math.random() - 0.5) * 0.2;
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                
+                ctx.shadowBlur = 15; ctx.shadowColor = this.color;
+                ctx.beginPath(); 
+                // Forma poligonal tipo asteroide/fruta
+                ctx.moveTo(0, -this.radius);
+                ctx.lineTo(this.radius, -this.radius/2);
+                ctx.lineTo(this.radius, this.radius/2);
+                ctx.lineTo(0, this.radius);
+                ctx.lineTo(-this.radius, this.radius/2);
+                ctx.lineTo(-this.radius, -this.radius/2);
+                ctx.closePath();
+                ctx.fillStyle = this.color; ctx.fill();
+                ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.stroke();
+                
+                ctx.restore();
+                this.angle += this.spin;
+            }
+            update() { this.y += this.speed; }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.life = 1.0; this.color = color; this.size = Math.random() * 5 + 2;
+            }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10; ctx.shadowColor = this.color;
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1.0; ctx.shadowBlur = 0;
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                this.life -= 0.03; 
+            }
+        }
+
+        let player;
+
+        function createExplosion(x, y, color) {
+            for(let i=0; i<20; i++) particles.push(new Particle(x, y, color));
+        }
+
+        // --- CONTROL DEL JUEGO ---
+        function startGame(isTouchMode) {
+            let inputName = nameInput.value.trim().toUpperCase();
+            playerConfig.name = inputName !== "" ? inputName : "PILOTO";
+            document.getElementById('playerNameDisplay').textContent = playerConfig.name;
+            
+            // UI Toggle
+            uiScreen.classList.add('hidden');
+            if(isTouchMode) {
+                mobileControls.style.display = 'flex';
+            } else {
+                mobileControls.style.display = 'none';
+            }
+
+            // Reset Stats
+            player = new Player();
+            score = 0; level = 1; currentBullets = maxBullets;
+            bullets = []; fruits = []; particles = [];
+            fruitSpawnInterval = 1200; fruitSpeed = 2;
+            isMovingLeft = false; isMovingRight = false;
+            
+            updateUI();
+            gameRunning = true;
+            if(gameInterval) clearInterval(gameInterval);
+            gameInterval = setInterval(gameLoop, 1000/60);
+        }
+
+        function shoot() {
+            if (!gameRunning) return;
+            const now = Date.now();
+            let cooldown = playerConfig.weapon === 'laser' ? 150 : 300; // Plasma dispara más lento
+            
+            if (currentBullets > 0 && now - lastShootTime > cooldown) {
+                lastShootTime = now;
+                bullets.push(new Bullet(player.x + player.width / 2, player.y));
+                currentBullets--; 
+                updateUI();
+            }
+        }
+
+        function checkCollisions() {
+            // Colisión Bala - Fruta
+            for(let bIndex = bullets.length - 1; bIndex >= 0; bIndex--) {
+                for(let fIndex = fruits.length - 1; fIndex >= 0; fIndex--) {
+                    let b = bullets[bIndex]; let f = fruits[fIndex];
+                    if(!b || !f) continue;
+
+                    const dist = Math.hypot((b.x + b.width/2) - f.x, b.y - f.y);
+                    if (dist < f.radius + (b.width/2)) {
+                        createExplosion(f.x, f.y, f.color);
+                        score += 10;
+                        currentBullets = Math.min(currentBullets + 2, maxBullets + 10); // Recupera balas
+                        
+                        fruits.splice(fIndex, 1);
+                        bullets.splice(bIndex, 1);
+                        checkLevelUp();
+                        updateUI();
+                        break; // La bala ya no existe
+                    }
+                }
+            }
+
+            // Colisión Jugador - Fruta
+            fruits.forEach(f => {
+                if (f.y + f.radius > player.y + 10 && f.x > player.x && f.x < player.x + player.width) {
+                    createExplosion(player.x + player.width/2, player.y + player.height/2, playerConfig.color);
+                    gameOver();
+                }
+            });
+        }
+
+        function checkLevelUp() {
+            if (score > 0 && score % 150 === 0) { // Cada 150 puntos (15 frutas)
+                level++;
+                fruitSpeed += 0.5;
+                fruitSpawnInterval = Math.max(400, fruitSpawnInterval - 120);
+                maxBullets += 5; 
+                currentBullets += 10; 
+                updateUI();
+            }
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            clearInterval(gameInterval);
+            
+            // Actualizar Tabla de Líderes
+            sessionLeaderboard.push({ name: playerConfig.name, score: score });
+            sessionLeaderboard.sort((a, b) => b.score - a.score);
+            
+            renderLeaderboard();
+
+            // Mostrar UI
+            uiTitle.textContent = "NAVE DESTRUIDA";
+            uiTitle.style.color = "#FF0000";
+            document.getElementById('finalLevel').textContent = level;
+            document.getElementById('finalFruits').textContent = score;
+            statsPanel.classList.remove('hidden');
+            leaderboardTable.classList.remove('hidden');
+            
+            uiScreen.classList.remove('hidden');
+            mobileControls.style.display = 'none';
+        }
+
+        function renderLeaderboard() {
+            leaderboardBody.innerHTML = "";
+            let top5 = sessionLeaderboard.slice(0, 5);
+            top5.forEach((entry, index) => {
+                let tr = document.createElement('tr');
+                tr.innerHTML = `<td>#${index + 1}</td><td>${entry.name}</td><td>${entry.score}</td>`;
+                leaderboardBody.appendChild(tr);
+            });
+        }
+
+        function updateUI() {
+            document.getElementById('currentLevel').textContent = level;
+            document.getElementById('fruitsDestroyed').textContent = score;
+            let bulletsEl = document.getElementById('remainingBullets');
+            bulletsEl.textContent = currentBullets;
+            bulletsEl.style.color = currentBullets <= 5 ? "#FF0000" : "#FF4500";
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Fondo (Estrellas)
+            ctx.fillStyle = '#FFF';
+            stars.forEach(star => {
+                ctx.beginPath(); ctx.arc(star.x, star.y, star.radius, 0, Math.PI*2); ctx.fill();
+                star.y += star.speed;
+                if(star.y > canvas.height) { star.y = 0; star.x = Math.random() * canvas.width; }
+            });
+
+            player.update(); player.draw();
+
+            // Spawn
+            if (Date.now() - lastFruitSpawnTime > fruitSpawnInterval) {
+                fruits.push(new Fruit());
+                lastFruitSpawnTime = Date.now();
+            }
+
+            // Update Arrays
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                bullets[i].update(); bullets[i].draw();
+                if (bullets[i].y < 0) bullets.splice(i, 1);
+            }
+            
+            for (let i = fruits.length - 1; i >= 0; i--) {
+                fruits[i].update(); fruits[i].draw();
+                if (fruits[i].y > canvas.height) {
+                    fruits.splice(i, 1);
+                    score = Math.max(0, score - 5); // Penalización por dejar pasar
+                    updateUI();
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update(); particles[i].draw();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+
+            checkCollisions();
+        }
+
+        // --- EVENTOS TECLADO ---
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+            if (e.key === 'a' || e.key === 'ArrowLeft') isMovingLeft = true;
+            if (e.key === 'd' || e.key === 'ArrowRight') isMovingRight = true;
+            if (e.key === ' ') shoot();
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'a' || e.key === 'ArrowLeft') isMovingLeft = false;
+            if (e.key === 'd' || e.key === 'ArrowRight') isMovingRight = false;
+        });
+
+        // --- EVENTOS TÁCTILES ---
+        const btnL = document.getElementById('btnLeft');
+        const btnR = document.getElementById('btnRight');
+        const btnS = document.getElementById('btnShoot');
+
+        // Función auxiliar para manejar toques evitando el click fantasma
+        const bindTouch = (el, onStart, onEnd) => {
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); onStart(); });
+            el.addEventListener('mousedown', (e) => { e.preventDefault(); onStart(); });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); onEnd(); });
+            el.addEventListener('mouseup', (e) => { e.preventDefault(); onEnd(); });
+            el.addEventListener('mouseleave', (e) => { e.preventDefault(); onEnd(); });
+        };
+
+        bindTouch(btnL, () => isMovingLeft = true, () => isMovingLeft = false);
+        bindTouch(btnR, () => isMovingRight = true, () => isMovingRight = false);
+        
+        btnS.addEventListener('touchstart', (e) => { e.preventDefault(); shoot(); });
+        btnS.addEventListener('mousedown', (e) => { e.preventDefault(); shoot(); });
+
+    </script>
+</body>
+</html>
